@@ -208,7 +208,7 @@ erDiagram
 #### User
 
 ```json
-{ "id": 1, "username": "cutie", "nickname": "말하는감자" }
+{ "id": 1, "username": "heythere", "nickname": "말하는감자" }
 ```
 
 - `password`는 응답에 절대 포함하지 않음
@@ -307,7 +307,7 @@ erDiagram
 - 요청 본문
 
 ```json
-{ "username": "cutie", "password": "password1234", "nickname": "말하는감자" }
+{ "username": "heythere", "password": "password1234", "nickname": "말하는감자" }
 ```
 
 | 필드 | 필수 | 규칙 |
@@ -325,7 +325,7 @@ erDiagram
 - 요청 본문
 
 ```json
-{ "username": "cutie", "password": "password1234" }
+{ "username": "heythere", "password": "password1234" }
 ```
 
 - 응답 `200 OK`: User 객체 + 세션 쿠키(`JSESSIONID`) 발급
@@ -371,40 +371,3 @@ User signup(String username, String password, String nickname); // 아이디 중
 User login(String username, String password);                   // 불일치면 401
 User findById(Long id);
 ```
-
----
-
-## 5. 1일차 진행 현황 (미션 1·2)
-
-### 5-1. 미션 1 — 기획/설계
-
-- [x] 기존 Frontend 미니프로젝트 분석 (2장)
-- [x] ERD 작성 (3장) — 로그인 추가에 따라 `users` 테이블, `users` 1 : N `books` 관계 반영
-- [x] API 정의서 작성 (4장) — 도서 5개 + 인증 4개
-- [x] 팀 R&R 확정 (1장)
-
-### 5-2. 미션 2 — 환경설정 + 골격
-
-| 파일 | 상태 | 비고 |
-|---|---|---|
-| `build.gradle` | 완료 | Web, JPA, H2, H2 Console, Validation, Lombok |
-| `application.yaml` | 완료 | 포트 8080, H2 콘솔 `/h2-console`, `ddl-auto: create` |
-| `domain/Book` | 완료 | 검증, 날짜 자동 기록 포함. `user` 필드는 추가 예정 |
-| `repository/BookRepository` | 완료 | `JpaRepository<Book, Long>` |
-| `service/BookService` | 완료 | 4-7의 `loginUserId` 시그니처로 변경 예정 |
-| `exception/BookNotFoundException` | 완료 | |
-| `config/WebConfig` | 완료 | `PATCH` 허용, `allowCredentials(true)` 추가 예정 |
-| `controller/BookController` | 진행 중 | |
-| `domain/User`, `repository/UserRepository` | 예정 | |
-| `service/UserService`, `controller/AuthController` | 예정 | |
-| `config/LoginCheckInterceptor` | 예정 | 로그인 확인 (401) |
-
-### 5-3. 설계 결정 사항
-
-| 결정 | 선택 | 이유 |
-|---|---|---|
-| DTO 사용 | 사용 안 함 (Entity로 요청 수신) | 슬라이드 흐름과 동일, 4일 일정 고려 |
-| 표지 컬럼 타입 | `columnDefinition = "TEXT"` | base64 Data URL이 수 MB에 달함 (기본 VARCHAR(255) 초과) |
-| 인증 방식 | 세션 | 서버 1대, 프론트 처리 간단 (쿠키 자동 전송) |
-| Spring Security | 사용 안 함, `spring-security-crypto`만 사용 | 설정 복잡도 대비 일정 부족, BCrypt 해싱만 필요 |
-| 수정·삭제 권한 | 작성자 본인만 | `users` 1 : N `books`, 작성자 닉네임 표시 가능 |
