@@ -3,6 +3,7 @@ package com.aivle.bookapp.service;
 import com.aivle.bookapp.domain.User;
 import com.aivle.bookapp.exception.DuplicateUsernameException;
 import com.aivle.bookapp.exception.LoginFailedException;
+import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -45,7 +46,7 @@ public class UserService {
     public User login(String username, String password) {
         // 아이디로 회원 찾기
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new LoginFailedException(LOGIN_FAIL_MESSAGE));    // 없는 아이디
+                .orElseThrow(() -> new UnauthorizedException());    // 없는 아이디
 
         // 비밀번호 비교
         if (!passwordEncoder.matches(password, user.getPassword())) {    // 입력된 비밀번호를 같은 방식으로 해싱해서 해싱처리되어 DB에 저장된 비번과 비교
@@ -59,6 +60,6 @@ public class UserService {
     @Transactional(readOnly = true)
     public User findById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new LoginFailedException("로그인이 필요합니다."));
+                .orElseThrow(() -> new UnauthorizedException());
     }
 }
