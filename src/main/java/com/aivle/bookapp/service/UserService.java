@@ -17,15 +17,15 @@ public class UserService {
 
     // 회원가입
     @Transactional
-    public User signup(String username,String password, String nickname) {
+    public User signup(String username, String password, String nickname) {
         // 비번 해싱 전 길이 검사 -> 안 맞으면 400
         if ((password==null) || password.length() < 8 || password.length() > 20) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8-20자로 입력해주세요.")
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8-20자로 입력해주세요.");
         }
 
         // 아이디 중복 확인 -> 409
         if (userRepository.existsByUsername(username)) {
-            throw new DuplicateUserNameException();    // 표권님
+            throw new DuplicateUserNameException();
         }
 
         // 비밀번호 해싱하고 저장
@@ -41,10 +41,10 @@ public class UserService {
     public User login(String username, String password) {
         // 아이디로 회원 찾기
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> LoginFailedException(LOGIN_FAIL_MESSAGE));   // 표권님   // 없는 아이디
+                .orElseThrow(() -> LoginFailedException(LOGIN_FAIL_MESSAGE));    // 없는 아이디
 
         // 비밀번호 비교
-        if (!passwordEncoder.matches(password, user.getPassword())) {
+        if (!passwordEncoder.matches(password, user.getPassword())) {    // 입력된 비밀번호를 같은 방식으로 해싱해서 해싱처리되어 DB에 저장된 비번과 비교
             throw new LoginFailedException(LOGIN_FAIL_MESSAGE);           // 비밀번호 불일치
         }
 
