@@ -15,8 +15,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class UserService {
-    private static final String LOGIN_FAIL_MESSAGE = "아이디 또는 비밀번호가 올바르지 않습니다.";
-
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -50,7 +48,7 @@ public class UserService {
 
         // 비밀번호 비교
         if (!passwordEncoder.matches(password, user.getPassword())) {    // 입력된 비밀번호를 같은 방식으로 해싱해서 해싱처리되어 DB에 저장된 비번과 비교
-            throw new LoginFailedException(LOGIN_FAIL_MESSAGE);           // 비밀번호 불일치
+            throw new LoginFailedException();           // 비밀번호 불일치
         }
 
         return user;
