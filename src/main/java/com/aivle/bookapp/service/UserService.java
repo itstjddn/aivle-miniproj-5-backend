@@ -5,6 +5,7 @@ import com.aivle.bookapp.exception.DuplicateUsernameException;
 import com.aivle.bookapp.exception.LoginFailedException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
+@RequiredArgsConstructor
 public class UserService {
     private static final String LOGIN_FAIL_MESSAGE = "아이디 또는 비밀번호가 올바르지 않습니다.";
 
@@ -28,7 +30,7 @@ public class UserService {
 
         // 아이디 중복 확인 -> 409
         if (userRepository.existsByUsername(username)) {
-            throw new DuplicateUsernameException();
+            throw new DuplicateUsernameException(username);
         }
 
         // 비밀번호 해싱하고 저장
