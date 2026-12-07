@@ -38,7 +38,7 @@ public class AuthController {
 
         // 세션 새로 만들고 로그인한 회원 id 적어둠. 브라우저에 세션 번호 쿠키 발급
         HttpSession session = httpRequest.getSession();   // 세션 있으면 꺼내고 없으면 새로 만듦 -> 없으니까 새로 만들어짐
-        session.setAttribute(userId, user.getId());
+        session.setAttribute("userId", user.getId());
 
         return user;
     }
@@ -55,7 +55,7 @@ public class AuthController {
 
     // 내 정보 - 새로고침 후에도 로그인 상태 유지되도록. 프론트에서 App 시작할 때 호출
     @GetMapping("/me")
-    public User me(@SessionAttribute(name = userId, required=False), Long loginUserId) {
+    public User me(@SessionAttribute(name = "userId", required=false) Long loginUserId) {
         if (loginUserId==null) {
             throw new UnauthorizedException();
         }
