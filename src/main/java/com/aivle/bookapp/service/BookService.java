@@ -1,18 +1,26 @@
 package com.aivle.bookapp.service;
 
 import com.aivle.bookapp.domain.Book;
+import com.aivle.bookapp.domain.User;
 import com.aivle.bookapp.exception.BookNotFoundException;
+import com.aivle.bookapp.exception.ForbiddenException;
+import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.BookRepository;
+import com.aivle.bookapp.repository.UserRepository;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class BookService {
     private final BookRepository bookRepository;
+    // 로그인 기능 추가: 도서 등록 시 작성자(User)를 DB에서 찾기 위해 사용
+    private final UserRepository userRepository;
 
     // 조회 (read/all)
     @Transactional(readOnly = true)
@@ -27,16 +35,34 @@ public class BookService {
                 .orElseThrow(() -> new BookNotFoundException(id));
     }
 
-    // 생성 (create)
+    /*
+     생성 (create)
+     userId: Controller가 세션에서 꺼낸 로그인 사용자 id (요청 본문의 값은 믿지 않음)
+     Book의 user_id가 NOT NULL이라 작성자를 반드시 넣어야 저장됨
+     findById는 Optional<User>를 반환 → orElseThrow로 User를 꺼냄
+     (세션에 id는 있는데 회원이 없으면, 예: 서버 재시작으로 H2 초기화 → 다시 로그인 필요 401)
+     */
     @Transactional
-    public Book create(Book book){
+    public Book create(Book book, Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException());
+        book.setUser(user); // 작성자는 세션 기준으로 서버가 지정
         return bookRepository.save(book);
     }
 
-    // 수정 (update)
+    /*
+     수정 (update) - 도서 수정 + AI 표지 저장 (PATCH 부분 수정)
+     작성자 본인만 수정 가능 → 수정하기 "전에" 본인 확인
+     Long은 객체라서 == 대신 equals로 값 비교 (==는 주소 비교라 큰 숫자에서 틀릴 수 있음)
+     */
     @Transactional
-    public Book update(Long id, Book book){
-        Book saved = findById(id);
+    public Book update(Long id, Book book, Long userId) {
+        Book saved = findById(id); // 없는 책이면 여기서 BookNotFoundException (404)
+
+        // userId 가 다를때 → 남의 책이므로 403
+        if(!userId.equals(saved.getUser().getId())) {
+            throw new ForbiddenException();
+        }
 
         if(book.getTitle() != null) {
             saved.setTitle(book.getTitle());
@@ -53,11 +79,23 @@ public class BookService {
         return bookRepository.save(saved);
     }
 
-    // 삭제 (delete)
+    /*
+      삭제 (delete)
+      작성자를 확인하려면 책을 꺼내야 하므로 existsById 대신 findById 사용
+      작성자 본인만 삭제 가능 (update와 같은 방식으로 확인)
+     */
     @Transactional
-    public void delete(Long id){
+    public void delete(Long id, Long userId) {
+        Book saved = findById(id); // 없는 책이면 여기서 BookNotFoundException (404)
+
+        // id가 없을때 (위 findById에서 이미 처리되므로 실제로는 여기까지 오지 않음)
         if(!bookRepository.existsById(id)){
             throw new BookNotFoundException(id);
+        }
+
+        // userId 가 다를때 → 남의 책이므로 403
+        if(!userId.equals(saved.getUser().getId())) {
+            throw new ForbiddenException();
         }
 
         bookRepository.deleteById(id);
