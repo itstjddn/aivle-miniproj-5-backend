@@ -52,6 +52,7 @@ public class Book {
     @JsonFormat(pattern = "yyyy-MM-dd")    // DB 저장은 시간까지, 응답은 날짜만
     private LocalDateTime createdAt;
 
+    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDateTime updatedAt;
 
     /* 서버가 시간 자동 기록 (request에 시간 포함되어도 무시)
