@@ -1,13 +1,12 @@
 package com.aivle.bookapp.controller;
 
 import com.aivle.bookapp.domain.Book;
-import com.aivle.bookapp.exception.ForbiddenException;
+// import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.service.BookService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
