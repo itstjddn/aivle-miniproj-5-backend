@@ -6,8 +6,10 @@ import com.aivle.bookapp.exception.BookNotFoundException;
 import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.BookRepository;
+import com.aivle.bookapp.repository.ReviewRepository;
 import com.aivle.bookapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,11 +21,17 @@ public class BookService {
     private final BookRepository bookRepository;
     // 로그인 기능 추가: 도서 등록 시 작성자(User)를 DB에서 찾기 위해 사용
     private final UserRepository userRepository;
-
+    // 책 리뷰 기능 추가
+    private final ReviewRepository reviewRepository;
     // 조회 (read/all)
     @Transactional(readOnly = true)
-    public List<Book> findAll() {
-        return bookRepository.findAll();
+    public List<Book> findAll(String sort) {
+        Sort order = switch (sort) {
+            case "oldest" -> Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));     // 시간 동일하면 id 기준으로
+            case "title" -> Sort.by(Sort.Order.asc("title"), Sort.Order.asc("id"));
+            default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));    // 최신순
+        };
+        return bookRepository.findAll(order);
     }
 
     // 조회 (read/id)
@@ -95,7 +103,7 @@ public class BookService {
         if(!userId.equals(saved.getUser().getId())) {
             throw new ForbiddenException();
         }
-
+        reviewRepository.deleteByBook_Id(id);
         bookRepository.deleteById(id);
     }
 
