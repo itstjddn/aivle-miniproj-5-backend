@@ -23,4 +23,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     // deleteBy로 시작하는 메서드는 @Transactional 안에서 호출해야 함
     // → delete from reviews where book_id = ?
     void deleteByBook_Id(Long bookId);
+
+    // 특정 회원이 쓴 리뷰 전부 삭제 (회원 탈퇴 시)
+    void deleteByUser_Id(Long userId);
+
+    // 특정 회원의 책에 달린 리뷰 전부 삭제 (다른 사람이 쓴 리뷰 포함, 회원 탈퇴시)
+    void deleteByBook_User_Id(Long bookUserId);
 }
