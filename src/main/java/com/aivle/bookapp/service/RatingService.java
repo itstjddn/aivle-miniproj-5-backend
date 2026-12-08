@@ -42,8 +42,8 @@ public class RatingService {
         Rating rating = ratingRepository.findByUser_IdAndBook_Id(userId, bookId)  // 이미 남긴 별점 가져오기
                 .orElseGet(() -> {    // 없으면 처음 등록
                     Rating newRating = new Rating();
-                    newRating.setUser(userId);
-                    newRating.setBook(bookId);
+                    newRating.setUser(user);
+                    newRating.setBook(book);
                     return newRating;
                 });
         rating.setScore(score);
