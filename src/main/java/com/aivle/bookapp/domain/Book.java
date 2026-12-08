@@ -45,7 +45,7 @@ public class Book {
     */
     @ManyToOne(fetch = FetchType.LAZY)    // LAZY : User는 Book을 불러올 때마다 바로가 아니라 실제로 쓸 때만 가져온다
     @JoinColumn(name="user_id", nullable=false)  // referencedColumnName=~ 옵션 주지 않으면 해당 객체의 PK를 가져옴.
-    @JsonIgnore   // JSON 변환에서 제외. (DB 저장 X)
+    @JsonIgnore   // JSON 변환(요청, 응답)에서 제외.
     private User user;
 
     @Column(nullable = false, updatable = false)
