@@ -60,4 +60,42 @@ public class UserService {
         return userRepository.findById(id)
                 .orElseThrow(UnauthorizedException::new);
     }
+
+    // 회원 정보 수정
+    @Transactional
+    public User updateUser(Long id, String nickname, String newPassword) {
+        User user = userRepository.findById(id)
+                .orElseThrow(UnauthorizedException::new);
+
+        // 닉네임 검사 -> 안 맞으면 400
+        if (nickname == null || nickname.isBlank() || nickname.length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "닉네임은 1-20자로 입력해주세요.");
+        }
+
+        // 새 비밀번호를 입력한 경우에만 길이 검사(8-20자) 후 해싱
+        String encodedPassword = null;
+        if (newPassword != null && !newPassword.isBlank()) {
+            if (newPassword.length() < 8 || newPassword.length() > 20) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8-20자로 입력해주세요.");
+            }
+            encodedPassword = passwordEncoder.encode(newPassword);
+        }
+
+        user.updateProfile(nickname, encodedPassword);
+        return user;
+    }
+
+    // 회원 탈퇴
+    @Transactional
+    public void deleteUser(Long id, String password) {
+        User user = userRepository.findById(id)
+                .orElseThrow(UnauthorizedException::new);
+
+        // 비밀번호 미입력 또는 불일치 검사
+        if (password == null || password.isBlank() || !passwordEncoder.matches(password, user.getPassword())) {
+            throw new LoginFailedException();
+        }
+
+        userRepository.delete(user);
+    }
 }

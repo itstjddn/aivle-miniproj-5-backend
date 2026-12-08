@@ -1,7 +1,7 @@
 package com.aivle.bookapp.controller;
 
 import com.aivle.bookapp.domain.Book;
-// import com.aivle.bookapp.exception.ForbiddenException;
+import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.service.BookService;
 import jakarta.servlet.http.HttpSession;
@@ -36,8 +36,8 @@ public class BookController {
 
     // 조회(GET 2종)는 로그인 없이 누구나 가능 → 세션 확인 안 함
     @GetMapping("/books")
-    public List<Book> findAll(@RequestParam(defaultValue = "latest") String sort) {
-        return bookService.findAll(sort);
+    public List<Book> findAll() {
+        return bookService.findAll();
     }
 
     @GetMapping("/books/{id}")

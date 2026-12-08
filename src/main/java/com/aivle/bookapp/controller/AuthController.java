@@ -61,4 +61,38 @@ public class AuthController {
         }
         return userService.findById(loginUserId);
     }
+
+    // 회원 정보 수정
+    @PatchMapping("/me")
+    public User updateMe(
+            @SessionAttribute(name = "userId", required = false) Long loginUserId,
+            @RequestBody User request
+    ) {
+        if (loginUserId == null) {
+            throw new UnauthorizedException();
+        }
+        return userService.updateUser(loginUserId, request.getNickname(), request.getPassword());
+    }
+
+    // 회원 탈퇴
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteMe(
+            @SessionAttribute(name = "userId", required = false) Long loginUserId,
+            @RequestBody User request,
+            HttpServletRequest httpRequest
+    ) {
+        if (loginUserId == null) {
+            throw new UnauthorizedException();
+        }
+
+        userService.deleteUser(loginUserId, request.getPassword());
+
+        // 탈퇴 완료 후 세션 무효화 (로그아웃 처리)
+        HttpSession session = httpRequest.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+
+        return ResponseEntity.noContent().build();
+    }
 }
