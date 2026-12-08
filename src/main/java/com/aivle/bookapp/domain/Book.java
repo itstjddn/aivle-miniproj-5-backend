@@ -2,6 +2,7 @@ package com.aivle.bookapp.domain;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -47,6 +48,17 @@ public class Book {
     @JoinColumn(name="user_id", nullable=false)  // referencedColumnName=~ 옵션 주지 않으면 해당 객체의 PK를 가져옴.
     @JsonIgnore   // JSON 변환(요청, 응답)에서 제외.
     private User user;
+
+    // 별점이 매겨지거나 취소될 때마다 rating 다시 계산됨
+    // 별점 평균
+    @Column(nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double ratingAverage = 0.0;
+
+    // 별점 준 사람 수
+    @Column(nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer ratingCount = 0;
 
     @Column(nullable = false, updatable = false)
     @JsonFormat(pattern = "yyyy-MM-dd")    // DB 저장은 시간까지, 응답은 날짜만
