@@ -4,6 +4,8 @@ import com.aivle.bookapp.domain.User;
 import com.aivle.bookapp.exception.DuplicateUsernameException;
 import com.aivle.bookapp.exception.LoginFailedException;
 import com.aivle.bookapp.exception.UnauthorizedException;
+import com.aivle.bookapp.repository.BookRepository;
+import com.aivle.bookapp.repository.ReviewRepository;
 import com.aivle.bookapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final BookRepository bookRepository;
+    private final ReviewRepository reviewRepository;
 
     // 회원가입
     @Transactional
@@ -94,8 +98,10 @@ public class UserService {
         // 비밀번호 미입력 또는 불일치 검사
         if (password == null || password.isBlank() || !passwordEncoder.matches(password, user.getPassword())) {
             throw new LoginFailedException();
-        }
-
-        userRepository.delete(user);
+        }                                               // delete 순서 (순서 중요)
+        reviewRepository.deleteByUser_Id(id);           // 1. 이 회원이 쓴 리뷰
+        reviewRepository.deleteByBook_User_Id(id);      // 2. 이 회원이 책에 달린 다른 사람 리뷰
+        bookRepository.deleteByUser_Id(id);             // 3. 이 회원의 책
+        userRepository.delete(user);                    // 4. 회원
     }
 }
