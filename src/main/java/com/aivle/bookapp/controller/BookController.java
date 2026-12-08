@@ -36,8 +36,8 @@ public class BookController {
 
     // 조회(GET 2종)는 로그인 없이 누구나 가능 → 세션 확인 안 함
     @GetMapping("/books")
-    public List<Book> findAll() {
-        return bookService.findAll();
+    public List<Book> findAll(@RequestParam(defaultValue = "latest") String sort) {
+        return bookService.findAll(sort);
     }
 
     @GetMapping("/books/{id}")
