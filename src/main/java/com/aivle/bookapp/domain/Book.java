@@ -9,7 +9,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDate;
+// import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name="books")
@@ -47,21 +48,21 @@ public class Book {
     private User user;
 
     @Column(nullable = false, updatable = false)
-    private LocalDate createdAt;
+    private LocalDateTime createdAt;
 
-    private LocalDate updatedAt;
+    private LocalDateTime updatedAt;
 
     /* 서버가 시간 자동 기록 (request에 시간 포함되어도 무시)
     * JPA가 아래 메서드를 자동 실행함 */
     @PrePersist   // 엔티티가 DB에 처음 저장되기 직전에 자동으로 실행할 메서드를 지정하는 어노테이션
     void onCreate() {
-        this.createdAt = LocalDate.now();
-        this.updatedAt = LocalDate.now();
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
     }
 
     @PreUpdate   //  엔티티의 변경 사항이 DB에 업데이트되기 직전에 자동으로 실행할 메서드를 지정하는 어노테이션
     void onUpdate() {
-        this.updatedAt = LocalDate.now();
+        this.updatedAt = LocalDateTime.now();
     }
 
     /*
