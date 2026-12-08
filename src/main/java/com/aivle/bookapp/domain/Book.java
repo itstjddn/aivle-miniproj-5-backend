@@ -1,5 +1,6 @@
 package com.aivle.bookapp.domain;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
@@ -48,6 +49,7 @@ public class Book {
     private User user;
 
     @Column(nullable = false, updatable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd")    // DB 저장은 시간까지, 응답은 날짜만
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
