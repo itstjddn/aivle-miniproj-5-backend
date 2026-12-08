@@ -7,7 +7,13 @@ package com.aivle.bookapp.exception;
  * - GlobalExceptionHandler에서 403 + { "message": "본인이 작성한 도서만 수정·삭제할 수 있습니다." } 로 변환
  */
 public class ForbiddenException extends RuntimeException {
+    // 기본: 책 수정·삭제 (BookService에서 기존처럼 new ForbiddenException())
     public ForbiddenException() {
         super("본인이 작성한 도서만 수정·삭제할 수 있습니다.");
+    }
+
+    // 메시지 지정: 리뷰 등 다른 곳에서 문구를 바꿔 쓸 때
+    public ForbiddenException(String message) {
+        super(message);
     }
 }
