@@ -7,13 +7,12 @@ import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.BookRepository;
 import com.aivle.bookapp.repository.UserRepository;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,8 +23,13 @@ public class BookService {
 
     // 조회 (read/all)
     @Transactional(readOnly = true)
-    public List<Book> findAll() {
-        return bookRepository.findAll();
+    public List<Book> findAll(String sort) {
+        Sort order = switch (sort) {
+            case "oldest" -> Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));     // 시간 동일하면 id 기준으로
+            case "title" -> Sort.by(Sort.Order.asc("title"), Sort.Order.asc("id"));
+            default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));    // 최신순
+        };
+        return bookRepository.findAll(order);
     }
 
     // 조회 (read/id)
