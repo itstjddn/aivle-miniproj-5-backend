@@ -37,13 +37,8 @@ public class BookController {
 
     // 조회(GET 2종)는 로그인 없이 누구나 가능 → 세션 확인 안 함
     @GetMapping("/books")
-    public List<Book> findAll(String sort) {
-        Sort order = switch (sort) {
-            case "oldest" -> Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));     // 시간 동일하면 id 기준으로
-            case "title" -> Sort.by(Sort.Order.asc("title"), Sort.Order.asc("id"));
-            default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));    // 최신순
-        };
-        return bookService.findAll(order);
+    public List<Book> findAll(@RequestParam(defaultValue = "latest") String sort) {
+        return bookService.findAll(sort);
     }
 
     @GetMapping("/books/{id}")
