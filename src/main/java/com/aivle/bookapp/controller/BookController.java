@@ -1,7 +1,6 @@
 package com.aivle.bookapp.controller;
 
 import com.aivle.bookapp.domain.Book;
-import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.service.BookService;
 import jakarta.servlet.http.HttpSession;

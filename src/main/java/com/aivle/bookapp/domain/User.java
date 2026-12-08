@@ -47,6 +47,15 @@ public class User {
     @Column(nullable = false, updatable = false)
     private LocalDate createdAt;
 
+    public void updateProfile(String nickname, String encodedPassword) {
+        if (nickname != null && !nickname.isBlank()) {
+            this.nickname = nickname;
+        }
+        if (encodedPassword != null && !encodedPassword.isBlank()) {
+            this.password = encodedPassword;
+        }
+    }
+
     @PrePersist
     void onCreate() {
         this.createdAt = LocalDate.now();
