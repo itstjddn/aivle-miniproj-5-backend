@@ -44,7 +44,7 @@ public class UserService {
     public User login(String username, String password) {
         // 아이디로 회원 찾기
         User user = userRepository.findByUsername(username)
-                .orElseThrow(LoginFailedException::new);    // 아이디 불일치
+                .orElseThrow(LoginFailedException::new);    // 없는 아이디
 
         // 비밀번호 비교
         if (!passwordEncoder.matches(password, user.getPassword())) {    // 입력된 비밀번호를 같은 방식으로 해싱해서 해싱처리되어 DB에 저장된 비번과 비교
