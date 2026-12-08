@@ -6,6 +6,7 @@ import com.aivle.bookapp.exception.BookNotFoundException;
 import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.BookRepository;
+import com.aivle.bookapp.repository.ReviewRepository;
 import com.aivle.bookapp.repository.UserRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +22,8 @@ public class BookService {
     private final BookRepository bookRepository;
     // 로그인 기능 추가: 도서 등록 시 작성자(User)를 DB에서 찾기 위해 사용
     private final UserRepository userRepository;
-
+    // 책 리뷰 기능 추가
+    private final ReviewRepository reviewRepository;
     // 조회 (read/all)
     @Transactional(readOnly = true)
     public List<Book> findAll() {
@@ -97,7 +99,7 @@ public class BookService {
         if(!userId.equals(saved.getUser().getId())) {
             throw new ForbiddenException();
         }
-
+        reviewRepository.deleteByBook_Id(id);
         bookRepository.deleteById(id);
     }
 
