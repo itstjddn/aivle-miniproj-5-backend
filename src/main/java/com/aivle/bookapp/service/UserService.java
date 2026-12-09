@@ -1,10 +1,13 @@
 package com.aivle.bookapp.service;
 
+import com.aivle.bookapp.domain.Book;
+import com.aivle.bookapp.domain.Rating;
 import com.aivle.bookapp.domain.User;
 import com.aivle.bookapp.exception.DuplicateUsernameException;
 import com.aivle.bookapp.exception.LoginFailedException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.BookRepository;
+import com.aivle.bookapp.repository.RatingRepository;
 import com.aivle.bookapp.repository.ReviewRepository;
 import com.aivle.bookapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -21,6 +26,8 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
+    private final RatingRepository ratingRepository;
+    private final RatingService ratingService;
 
     // 회원가입
     @Transactional
@@ -98,10 +105,23 @@ public class UserService {
         // 비밀번호 미입력 또는 불일치 검사
         if (password == null || password.isBlank() || !passwordEncoder.matches(password, user.getPassword())) {
             throw new LoginFailedException();
-        }                                               // delete 순서 (순서 중요)
-        reviewRepository.deleteByUser_Id(id);           // 1. 이 회원이 쓴 리뷰
-        reviewRepository.deleteByBook_User_Id(id);      // 2. 이 회원이 책에 달린 다른 사람 리뷰
+        }
+
+        // 이 회원이 별점을 남긴 다른 사람들 책 찾기
+        List<Book> ratedBooks = ratingRepository.findByUser_Id(id).stream()
+                .map(Rating::getBook)
+                .filter(book -> !book.getUser().getId().equals(id))    // 내가 쓴 책은 삭제되므로 제외
+                .toList();
+
+        // 별점 & 리뷰 삭제                               // delete 순서
+        ratingRepository.deleteByUser_Id(id);           // 1-1. 이 회원이 남긴 별점
+        ratingRepository.deleteByBook_User_Id(id);      // 1-2. 이 회원의 책에 달린 다른 사람 별점
+        reviewRepository.deleteByUser_Id(id);           // 2-1. 이 회원이 쓴 리뷰
+        reviewRepository.deleteByBook_User_Id(id);      // 2-2. 이 회원이 책에 달린 다른 사람 리뷰
         bookRepository.deleteByUser_Id(id);             // 3. 이 회원의 책
         userRepository.delete(user);                    // 4. 회원
+
+        // 별점이 삭제된 다른 사람 책들의 별점 지표 재계산
+        ratedBooks.forEach(ratingService::updateBookRating);
     }
 }

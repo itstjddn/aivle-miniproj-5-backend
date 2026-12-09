@@ -78,7 +78,7 @@ public class RatingService {
     }
 
     // 책의 평균 별점, 별점 준 인원수를 지금 rating DB 기준으로 갱신하여 Book에 저장
-    private void updateBookRating(Book book) {
+    public void updateBookRating(Book book) {
         Double average = ratingRepository.findAverageByBook_Id(book.getId());
         long count = ratingRepository.countByBook_Id(book.getId());
 

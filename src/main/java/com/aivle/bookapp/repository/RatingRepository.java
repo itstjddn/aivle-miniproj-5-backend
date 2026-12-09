@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface RatingRepository extends JpaRepository<Rating, Long> {
     // Rating 테이블의 user_id, book_id(FK)로 별점 찾기
@@ -21,4 +22,14 @@ public interface RatingRepository extends JpaRepository<Rating, Long> {
 
     // 이 책의 별점 전부 삭제 (책 삭제 전 호출)
     void deleteByBook_Id(Long bookId);
+
+    /* 회원 탈퇴 처리용 */
+    // 이 회원이 남겼던 Rating 전부 찾기 (어느 책에 별점 줬는지 필요)
+    List<Rating> findByUser_Id(Long userId);
+
+    // 이 회원이 남긴 별점 전부 삭제
+    void deleteByUser_Id(Long userId);
+
+    // 이 회원의 책에 달린 별점 전부 삭제
+    void deleteByBook_User_Id(Long bookUserId);
 }
