@@ -255,8 +255,8 @@ private String content;
 // PATCH 부분 수정: 수정과 AI 표지 저장이 같은 PATCH를 쓰므로 들어온 값만 반영
 Book saved = findById(id);
 if (book.getTitle() != null)         saved.setTitle(book.getTitle());
-if (book.getContent() != null)       saved.setContent(book.getContent());
-if (book.getCoverImageUrl() != null) saved.setCoverImageUrl(book.getCoverImageUrl());
+        if (book.getContent() != null)       saved.setContent(book.getContent());
+        if (book.getCoverImageUrl() != null) saved.setCoverImageUrl(book.getCoverImageUrl());
 ```
 
 - PATCH는 `@Valid`를 쓰지 않으므로, 값이 들어온 경우 서비스에서 직접 검사 (빈 값·제목 50자·내용 1000자 초과 → 400)
@@ -461,7 +461,7 @@ ratingRepository.save(rating);
 
 Double average = ratingRepository.findAverageByBook_Id(bookId);   // 별점이 없으면 null
 book.setRatingAverage(average == null ? 0.0 : Math.round(average * 10) / 10.0);
-book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
+        book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
 ```
 
 - 프론트: 상세 화면 `RatingBox`에서 평균(0.1 단위 표시)과 참여 인원을 보여주고, 로그인하면 내 별점(0.5 단위)을 누르거나 취소, 비로그인이면 "로그인하고 별점 남기기" 버튼 / 목록 카드에 평균 별점 표시
@@ -583,15 +583,13 @@ public void deleteUser(Long id, String password) {
 | | 없는 도서 조회·수정·삭제 | 404 | ✅ |
 | | 다른 사람 도서 수정·삭제 | 403 | ✅ |
 | | 빈 제목·51자 제목, 빈 내용·1001자 내용으로 수정 (PATCH) | 400 | ✅ |
-| | 등록 요청에 다른 사람 도서의 `id`를 넣음 | 201 (새 도서로 생성, 기존 도서 유지) | ✅ |
 | | 리뷰가 달린 도서 삭제 | 204 (리뷰 함께 삭제) | ✅ |
-| | 정렬 값이 잘못된 경우 (`?sort=zzz`) | 200 (기본 최신순) | ✅ |
 | 리뷰 | 로그인 없이 작성·삭제 | 401 | ✅ |
 | | 빈 내용 / 200자 초과 | 400 | ✅ |
 | | 없는 도서에 작성, 없는 도서의 리뷰 목록 | 404 | ✅ |
 | | 없는 리뷰 삭제 | 404 | ✅ |
 | | 다른 사람 리뷰 삭제 | 403 | ✅ |
-| | 작성 요청에 다른 사람 리뷰의 `id`를 넣음 | 201 (새 리뷰로 생성, 기존 리뷰 유지) | ✅ |
+| 별점 | 로그인 후 별점 남기기 | 200 (도서의 평균·인원 반영) | ✅ |
 | 탈퇴 | 비밀번호 틀림 | 401 (데이터 유지) | ✅ |
 | | 로그인 없이 탈퇴 | 401 | ✅ |
 | | 책·리뷰가 있는 회원 탈퇴 | 204 (책·리뷰 함께 삭제) | ✅ |
