@@ -47,8 +47,19 @@ public class Book {
     */
     @ManyToOne(fetch = FetchType.LAZY)    // LAZY : User는 Book을 불러올 때마다 바로가 아니라 실제로 쓸 때만 가져온다
     @JoinColumn(name="user_id", nullable=false)  // referencedColumnName=~ 옵션 주지 않으면 해당 객체의 PK를 가져옴.
-    @JsonIgnore   // JSON 변환에서 제외. (DB 저장 X)
+    @JsonIgnore   // JSON 변환(요청, 응답)에서 제외.
     private User user;
+
+    // 별점이 매겨지거나 취소될 때마다 rating 다시 계산됨
+    // 별점 평균
+    @Column(nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double ratingAverage = 0.0;
+
+    // 별점 준 사람 수
+    @Column(nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer ratingCount = 0;
 
     @Column(nullable = false, updatable = false)
     @JsonFormat(pattern = "yyyy-MM-dd")    // DB 저장은 시간까지, 응답은 날짜만
@@ -57,12 +68,15 @@ public class Book {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDateTime updatedAt;
 
-    /* 서버가 시간 자동 기록 (request에 시간 포함되어도 무시)
+    /* 서버가 시간과 첫 별점 지표 자동 기록 (request에 값 포함되어도 무시)
     * JPA가 아래 메서드를 자동 실행함 */
     @PrePersist   // 엔티티가 DB에 처음 저장되기 직전에 자동으로 실행할 메서드를 지정하는 어노테이션
     void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+
+        if (this.ratingAverage == null) this.ratingAverage = 0.0;
+        if (this.ratingCount == null) this.ratingCount = 0;
     }
 
     @PreUpdate   //  엔티티의 변경 사항이 DB에 업데이트되기 직전에 자동으로 실행할 메서드를 지정하는 어노테이션

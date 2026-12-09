@@ -6,6 +6,7 @@ import com.aivle.bookapp.exception.BookNotFoundException;
 import com.aivle.bookapp.exception.ForbiddenException;
 import com.aivle.bookapp.exception.UnauthorizedException;
 import com.aivle.bookapp.repository.BookRepository;
+import com.aivle.bookapp.repository.RatingRepository;
 import com.aivle.bookapp.repository.ReviewRepository;
 import com.aivle.bookapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +26,16 @@ public class BookService {
     private final UserRepository userRepository;
     // 책 리뷰 기능 추가
     private final ReviewRepository reviewRepository;
+    // 책 삭제 전 별점 먼저 지우기 위해 사용
+    private final RatingRepository ratingRepository;
+
     // 조회 (read/all)
     @Transactional(readOnly = true)
     public List<Book> findAll(String sort) {
         Sort order = switch (sort) {
             case "oldest" -> Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));     // 시간 동일하면 id 기준으로
             case "title" -> Sort.by(Sort.Order.asc("title"), Sort.Order.asc("id"));
+            case "rating" -> Sort.by(Sort.Order.desc("ratingAverage"), Sort.Order.desc("ratingCount"), Sort.Order.desc("id"));   // 별점 평균 높은 순 -> 별점 준 인원 많은 순 -> id 순
             default -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));    // 최신순
         };
         return bookRepository.findAll(order);
@@ -111,7 +116,12 @@ public class BookService {
         if(!userId.equals(saved.getUser().getId())) {
             throw new ForbiddenException();
         }
+
+        // review, rating이 book_id FK로 책을 가리키므로 먼저 삭제
         reviewRepository.deleteByBook_Id(id);
+        ratingRepository.deleteByBook_Id(id);
+
+        // 책 삭제
         bookRepository.deleteById(id);
     }
 

@@ -71,4 +71,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatusCode()).body(body);      // 예외에 담긴 상태 코드 그대로
     }
 
+    @ExceptionHandler(InvalidRatingException.class)
+    public ResponseEntity<?> handleInavlidRating(InvalidRatingException ex) {
+        Map<String, String> body = new HashMap<>();
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
 }
