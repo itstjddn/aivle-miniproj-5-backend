@@ -82,8 +82,8 @@ public class RatingService {
         Double average = ratingRepository.findAverageByBook_Id(book.getId());
         long count = ratingRepository.countByBook_Id(book.getId());
 
-        double rounded = average==null ? 0.0 : Math.round(average*10)/10.0;
-        book.setRatingAverage(average);
+        double rounded = average==null ? 0.0 : Math.round(average*10)/10.0;  // 별점이 하나도 안 남았을 땐 0.0으로
+        book.setRatingAverage(rounded);
         book.setRatingCount((int)count);
         // bookRepository.save(book); 생략 가능. @Transactional 안에서 엔티티 값을 바꾸면 끝날 때 자동으로 update됨
     }
