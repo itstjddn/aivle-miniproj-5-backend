@@ -199,62 +199,90 @@ src/main/resources
          (URL·상태코드)  (검증·권한·트랜잭션)  (save·find·delete)
 ```
 
-- 각 계층은 바로 아래 계층만 호출하고, 의존성은 `@RequiredArgsConstructor` **생성자 주입**으로 받음
+- 각 계층은 바로 아래 계층만 호출하고, 의존성은 `@RequiredArgsConstructor` **생성자 주입**으로 받음 (`@Autowired` 필드 주입과 달리 의존성이 `final`이라 바뀌지 않고, 빠지면 컴파일 단계에서 바로 알 수 있음)
 
-**[Domain] Book Entity 골격** — 테이블 구조만 먼저 정의 (검증·작성자 연결은 이후 미션에서 추가)
+**[Domain] Book Entity**
 
 ```java
 @Entity
 @Table(name = "books")
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor
 public class Book {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)   // id 자동 증가
+    @GeneratedValue(strategy = GenerationType.IDENTITY)          // id 자동 증가
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)          // 응답에만 포함, 요청의 id는 무시
     private Long id;
 
     @Column(nullable = false, length = 50)
+    @NotBlank(message = "제목은 필수입니다.")
+    @Size(max = 50, message = "50자 이하로 입력해주세요.")
     private String title;
 
     @Column(nullable = false, length = 1000)
+    @NotBlank(message = "내용은 필수입니다.")
+    @Size(max = 1000, message = "1000자 이하로 입력해주세요.")
     private String content;
 
-    @Column(columnDefinition = "TEXT")                    // AI 표지(Data URL) 저장용
+    @Column(columnDefinition = "TEXT")                             // AI 표지(Data URL) 저장
     private String coverImageUrl;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate createdAt;      // 이후 정렬 기능에서 LocalDateTime으로 변경
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)                // 작성자 FK
+    @JsonIgnore                                                    // 회원 정보(비밀번호 등)는 JSON에서 제외
+    private User user;
 
-    private LocalDate updatedAt;
+    @Column(nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double ratingAverage = 0.0;                            // 별점 평균
+
+    @Column(nullable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Integer ratingCount = 0;                               // 별점 참여 인원
+
+    @Column(nullable = false, updatable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd")                            // 저장은 시간까지, 응답은 날짜만
+    private LocalDateTime createdAt;
+
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDateTime updatedAt;
+
+    @PrePersist  void onCreate() { /* 등록일·수정일 기록, 별점 0.0점·0명으로 시작 */ }
+    @PreUpdate   void onUpdate() { /* 수정일 갱신 */ }
+
+    public Long getAuthorId()         { return user != null ? user.getId() : null; }        // 응답에 작성자 id
+    public String getAuthorNickname() { return user != null ? user.getNickname() : null; }  // 응답에 작성자 닉네임
 }
 ```
 
-**[Repository] BookRepository 생성**
+**[Repository] BookRepository**
 
 ```java
 public interface BookRepository extends JpaRepository<Book, Long> {
-    // JpaRepository<엔티티, PK 타입>만 상속하면 save, findById, findAll, deleteById 등 자동 제공
+    // save, findById, findAll, deleteById, existsById 등은 JpaRepository가 자동 제공
+    void deleteByUser_Id(Long userId);   // 회원 탈퇴 시 그 회원의 책 삭제
 }
 ```
 
-**[Service] BookService 골격**
+**[Service] BookService 구조**
 
 ```java
 @Service
 @RequiredArgsConstructor
 public class BookService {
-    private final BookRepository bookRepository;   // 생성자 주입
+    private final BookRepository bookRepository;
+    private final UserRepository userRepository;       // 등록 시 작성자 조회
+    private final ReviewRepository reviewRepository;   // 도서 삭제 전 리뷰 삭제
+    private final RatingRepository ratingRepository;   // 도서 삭제 전 별점 삭제
 
-    public List<Book> findAll() { ... }            // 목록 조회
-    public Book findById(Long id) { ... }          // 상세 조회
-    public Book create(Book book) { ... }          // 등록
-    public Book update(Long id, Book book) { ... } // 부분 수정
-    public void delete(Long id) { ... }            // 삭제
+    public List<Book> findAll(String sort)                { ... }   // 목록 조회 (정렬)
+    public Book findById(Long id)                         { ... }   // 상세 조회
+    public Book create(Book book, Long userId)            { ... }   // 등록
+    public Book update(Long id, Book book, Long userId)   { ... }   // 부분 수정
+    public void delete(Long id, Long userId)              { ... }   // 삭제
 }
 ```
 
-**[Controller] BookController 골격**
+**[Controller] BookController 구조**
 
 ```java
 @RestController
@@ -262,15 +290,13 @@ public class BookService {
 public class BookController {
     private final BookService bookService;
 
-    @GetMapping("/books")          public List<Book> findAll() { ... }
-    @GetMapping("/books/{id}")     public Book findById(@PathVariable Long id) { ... }
-    @PostMapping("/books")         public ResponseEntity<Book> create(@RequestBody Book book) { ... }
-    @PatchMapping("/books/{id}")   public Book update(@PathVariable Long id, @RequestBody Book book) { ... }
-    @DeleteMapping("/books/{id}")  public ResponseEntity<Void> delete(@PathVariable Long id) { ... }
+    @GetMapping("/books")         public List<Book> findAll(@RequestParam(defaultValue = "latest") String sort) { ... }
+    @GetMapping("/books/{id}")    public Book findById(@PathVariable Long id) { ... }
+    @PostMapping("/books")        public ResponseEntity<Book> create(@Valid @RequestBody Book book, HttpSession session) { ... }
+    @PatchMapping("/books/{id}")  public Book update(@PathVariable Long id, @RequestBody Book book, HttpSession session) { ... }
+    @DeleteMapping("/books/{id}") public ResponseEntity<Void> delete(@PathVariable Long id, HttpSession session) { ... }
 }
 ```
-
-- 골격에서는 API 주소와 메서드 모양만 정하고, 실제 동작은 미션 3·4에서 구현
 
 **[통합] WebConfig (CORS)** — 프론트(5173)에서 백엔드(8080)로 요청할 수 있게 허용
 
@@ -289,7 +315,7 @@ public class WebConfig implements WebMvcConfigurer {
 }
 ```
 
-**[통합] application.yaml** — 기본 `application.properties`를 yaml로 변경
+**[통합] application.yaml** — 서버·DB·JPA 설정
 
 ```yaml
 server:
@@ -310,43 +336,27 @@ spring:
     show-sql: true               # 실행되는 SQL을 로그에 출력
 ```
 
-**Git 저장소 생성 및 초기 커밋**
-
-- GitHub 저장소 생성 후 Initializr 프로젝트를 첫 커밋 (`Initial commit: Spring Boot project from Initializr`)
-- 이후 기능마다 `feature/...`, `fix/...`, `docs/...` 브랜치를 만들어 PR로 `main`에 합침
+**Git** — GitHub 저장소에서 기능별로 `feature/...`, `fix/...`, `docs/...` 브랜치를 만들어 PR로 `main`에 병합
 
 ### 미션 3 — Repository + Service + GET 2종
 
-**Repository** — `JpaRepository`를 상속만 해도 기본 CRUD 메서드가 생깁니다.
-
-```java
-public interface BookRepository extends JpaRepository<Book, Long> { }
-// save, findById, findAll, deleteById, existsById ... 자동 제공
-```
+**Repository** — `BookRepository`의 기본 CRUD 메서드(`save`, `findById`, `findAll`) 동작 검증
 
 - H2 콘솔(`http://localhost:8080/h2-console`)에서 `SELECT * FROM BOOKS`로 저장된 데이터 확인
-- `ddl-auto: create`, `show-sql: true`로 서버 시작 시 테이블이 만들어지고 실행되는 SQL이 로그에 출력됨
+- 서버 로그에서 `show-sql`로 출력되는 SQL(`insert`, `select`) 확인
 
-**Service** — 목록·상세 조회, 생성자 주입
+**Service** — 목록·상세 조회
 
 ```java
-@Service
-@RequiredArgsConstructor   // final 필드를 받는 생성자 자동 생성 → 생성자 주입
-public class BookService {
-    private final BookRepository bookRepository;
+@Transactional(readOnly = true)
+public List<Book> findAll(String sort) { ... return bookRepository.findAll(order); }
 
-    @Transactional(readOnly = true)
-    public List<Book> findAll(String sort) { ... return bookRepository.findAll(order); }
-
-    @Transactional(readOnly = true)
-    public Book findById(Long id) {
-        return bookRepository.findById(id)
-                .orElseThrow(() -> new BookNotFoundException(id));   // 없으면 404
-    }
+@Transactional(readOnly = true)
+public Book findById(Long id) {
+    return bookRepository.findById(id)
+            .orElseThrow(() -> new BookNotFoundException(id));   // 없으면 404
 }
 ```
-
-- `@Autowired` 필드 주입 대신 **생성자 주입**: 의존성이 `final`이라 바뀌지 않고, 빠지면 컴파일 단계에서 바로 알 수 있음
 
 **Controller** — `GET /books`, `GET /books/{id}`
 
@@ -362,30 +372,23 @@ public Book findById(@PathVariable Long id) {
 }
 ```
 
-**통합** — Postman으로 두 GET 요청을 확인한 뒤, 프론트의 요청 주소만 json-server(3000)에서 Spring Boot(8080)로 변경
+**통합** — Postman으로 두 GET 요청을 확인하고, 프론트는 Spring Boot(8080)로 요청
 
 ```js
 // src/api/books.js
-export const BASE_URL = 'http://localhost:8080/books';   // 기존 http://localhost:3000/books
+export const BASE_URL = 'http://localhost:8080/books';
 ```
 
-- 다른 포트(5173 → 8080) 요청이라 `WebConfig`에서 CORS 허용 (`allowCredentials(true)`로 세션 쿠키도 허용)
+- 다른 포트(5173 → 8080) 요청은 `WebConfig`의 CORS 설정으로 허용
 
 ### 미션 4 — POST / PATCH / DELETE + 검증
 
-**Domain** — `Book` 엔티티에 입력 검증 어노테이션 추가 (프론트 입력 제한과 같은 규칙)
+**Domain** — `Book` 엔티티의 입력 검증 어노테이션 (프론트 입력 제한과 같은 규칙)
 
-```java
-@Column(nullable = false, length = 50)
-@NotBlank(message = "제목은 필수입니다.")
-@Size(max = 50, message = "50자 이하로 입력해주세요.")
-private String title;
-
-@Column(nullable = false, length = 1000)
-@NotBlank(message = "내용은 필수입니다.")
-@Size(max = 1000, message = "1000자 이하로 입력해주세요.")
-private String content;
-```
+| 필드 | 검증 | 실패 메시지 |
+|---|---|---|
+| `title` | `@NotBlank`, `@Size(max = 50)` | `제목은 필수입니다.` / `50자 이하로 입력해주세요.` |
+| `content` | `@NotBlank`, `@Size(max = 1000)` | `내용은 필수입니다.` / `1000자 이하로 입력해주세요.` |
 
 **Service** — 등록 / 부분 수정 / 삭제
 
@@ -527,7 +530,7 @@ public ResponseEntity<?> handleValidationException(MethodArgumentNotValidExcepti
 ```
 
 - PATCH처럼 `@Valid`를 거치지 않는 검사는 서비스에서 `ResponseStatusException(BAD_REQUEST, ...)`을 던지고, 핸들러가 `{ "message": ... }`로 같은 형식에 맞춤
-- 이후 추가한 로그인·권한·리뷰·별점 예외(401, 403, 409 등)도 같은 클래스에 핸들러를 추가해 처리 → [7. 예외 처리](#7-예외-처리)
+- 로그인·권한·리뷰·별점 예외(401, 403, 409 등)도 같은 클래스에서 처리 → [7. 예외 처리](#7-예외-처리)
 
 **Postman + React 화면에서 예외 시나리오 확인**
 
@@ -605,7 +608,7 @@ ratingRepository.save(rating);
 
 Double average = ratingRepository.findAverageByBook_Id(bookId);   // 별점이 없으면 null
 book.setRatingAverage(average == null ? 0.0 : Math.round(average * 10) / 10.0);
-book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
+        book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
 ```
 
 - 프론트: 상세 화면 `RatingBox`에서 평균(0.1 단위 표시)과 참여 인원을 보여주고, 로그인하면 내 별점(0.5 단위)을 누르거나 취소, 비로그인이면 "로그인하고 별점 남기기" 버튼 / 목록 카드에 평균 별점 표시
