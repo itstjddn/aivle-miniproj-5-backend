@@ -63,4 +63,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);      // 404
     }
 
+    @ExceptionHandler(InvalidRatingException.class)
+    public ResponseEntity<?> handleInavlidRating(InvalidRatingException ex) {
+        Map<String, String> body = new HashMap<>();
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
 }
