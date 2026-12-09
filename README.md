@@ -1,4 +1,4 @@
-# 걷기가 서재 "작가의 산책" — Backend
+# 📚 AI 표지 생성 도서관리 시스템 — Backend
 
 AI 표지 생성을 지원하는 도서관리시스템의 백엔드 서버입니다.
 4차 Frontend 미니프로젝트의 json-server를 **Spring Boot + JPA + H2**로 교체하고,
