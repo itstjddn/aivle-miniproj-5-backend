@@ -42,9 +42,10 @@ AI 표지 생성을 지원하는 도서관리시스템의 백엔드 서버입니
 **Frontend**
 ```bash
 npm install
-cp .env.example .env      # VITE_OPENAI_API_KEY 입력
 npm run dev               # http://localhost:5173
 ```
+
+- OpenAI API 키는 `.env`가 아니라 도서 상세 화면의 "AI 표지 생성" 입력칸에 직접 넣습니다. (저장되지 않음)
 
 - 백엔드를 먼저 실행합니다. 메모리 DB라서 서버를 재시작하면 데이터가 초기화됩니다.
 
@@ -159,7 +160,7 @@ if (book.getContent() != null)       saved.setContent(book.getContent());
 if (book.getCoverImageUrl() != null) saved.setCoverImageUrl(book.getCoverImageUrl());
 ```
 
-- **AI 표지 저장**: 프론트가 OpenAI로 만든 표지(base64)를 `PATCH /books/{id}`로 전송 → `TEXT` 컬럼에 저장. API 키는 프론트 `.env`에만 있고 백엔드는 다루지 않음
+- PATCH는 `@Valid`를 쓰지 않으므로, 값이 들어온 경우 서비스에서 직접 검사 (빈 값·제목 50자·내용 1000자 초과 → 400)
 
 ### 미션 6 — 트랜잭션, 예외 처리
 
@@ -169,12 +170,42 @@ if (book.getCoverImageUrl() != null) saved.setCoverImageUrl(book.getCoverImageUr
 
 자세한 내용은 [7. 예외 처리](#7-예외-처리), [8. 트랜잭션](#8-트랜잭션-transactional-적용-위치), [9. 예외 상황 테스트 결과](#9-예외-상황-테스트-결과)에 정리했습니다.
 
+### 미션 7 — AI 표지 생성 흐름
+
+```
+React (생성 버튼) → OpenAI 이미지 생성 → React (미리보기 → "사용") → PATCH /books/{id} → H2 (TEXT 컬럼)
+```
+
+| 단계 | 담당 | 내용 |
+|---|---|---|
+| 1. 이미지 생성 | Frontend | `POST https://api.openai.com/v1/images/generations` (`gpt-image-2`, 1024x1536) 직접 호출 |
+| 2. 변환 | Frontend | 응답의 `b64_json`을 `data:image/png;base64,...` Data URL로 변환해 미리보기 |
+| 3. 저장 요청 | Frontend | "사용"을 누르면 `PATCH /books/{id}` 본문에 `{ "coverImageUrl": "data:image/png;base64,..." }`만 전송 |
+| 4. 저장 | Backend | 작성자 확인(401/403) 후 들어온 `coverImageUrl`만 반영, 제목·내용은 그대로 유지 |
+| 5. 표시 | Frontend | 목록·상세의 `<img src={coverImageUrl}>`로 표시, 새로고침해도 서버 값으로 유지 |
+
+- **PATCH 재사용**: 표지 저장 전용 API를 따로 만들지 않고, 도서 부분 수정 API(`PATCH /books/{id}`)로 처리
+- **`coverImageUrl` 컬럼을 TEXT로 확장**: Data URL은 수십만~수백만 자라서 기본 `VARCHAR(255)`로는 저장되지 않음
+
+```java
+@Column(columnDefinition = "TEXT")
+private String coverImageUrl;   // Data URL(base64) 저장, NULL 허용
+```
+
+- **API 키는 백엔드로 보내지 않음**: 사용자가 화면에서 입력한 키로 프론트가 OpenAI를 직접 호출하고, 백엔드는 완성된 이미지(Data URL)만 저장
+
+| 위치 | 파일 |
+|---|---|
+| Backend | `domain/Book.java` (`coverImageUrl` TEXT), `service/BookService.java` (`update`), `controller/BookController.java` (`PATCH /books/{id}`) |
+| Frontend | `src/api/openai.js` (`generateCover`), `src/components/CoverGenerator.jsx` (생성·미리보기·사용), `src/api/books.js` (`updateBook`) |
+
 ### 추가 기능
 
 **로그인, 작성자 권한**
 - 회원가입: 아이디 중복 확인(409) 후 비밀번호를 BCrypt로 해싱해 저장, 응답에서 비밀번호 제외
 - 로그인: 성공하면 세션에 `userId` 저장, 로그아웃은 `session.invalidate()`
 - 작성자는 요청 값이 아니라 **세션**에서 꺼내고, 수정·삭제 전에 본인인지 확인
+- `Book`, `Review`의 `id`는 `@JsonProperty(access = READ_ONLY)`로 응답에만 나가고 요청으로는 받지 않음 (등록 요청에 `id`를 넣어 남의 글을 덮어쓰는 것 방지)
 
 ```java
 Long userId = (Long) session.getAttribute("userId");
@@ -226,6 +257,7 @@ if (!userId.equals(saved.getUser().getId())) throw new ForbiddenException();  //
 | `DuplicateUsernameException` | 409 | `{ "message": "..." }` |
 | `LoginFailedException`, `UnauthorizedException` | 401 | `{ "message": "..." }` |
 | `ForbiddenException` | 403 | `{ "message": "..." }` |
+| `ResponseStatusException` (Spring 제공) | 예외에 담긴 코드 (400) | `{ "message": "..." }` |
 
 ```java
 @RestControllerAdvice
@@ -240,6 +272,7 @@ public class GlobalExceptionHandler {
 }
 ```
 
+- `ResponseStatusException`은 회원가입 비밀번호 길이, 회원 정보 수정, 도서 PATCH 검증 실패에서 사용합니다. 핸들러에서 `ex.getReason()`으로 문구만 꺼내 다른 예외와 같은 형식으로 응답합니다.
 - 프론트는 응답의 `message`(또는 필드 메시지)를 그대로 화면에 띄웁니다.
 
 ---
@@ -279,7 +312,7 @@ public void deleteUser(Long id, String password) {
 
 ## 9. 예외 상황 테스트 결과
 
-서버를 실행해 각 상황을 요청으로 확인했습니다. **52개 항목 모두 기대한 상태 코드로 응답**했습니다.
+서버를 실행해 각 상황을 요청으로 확인했습니다. **58개 항목 모두 기대한 상태 코드로 응답**했습니다.
 
 | 구분 | 상황 | 기대 | 결과 |
 |---|---|---|---|
@@ -292,6 +325,8 @@ public void deleteUser(Long id, String password) {
 | | 제목·내용 빈칸으로 등록 | 400 | ✅ |
 | | 없는 도서 조회·수정·삭제 | 404 | ✅ |
 | | 다른 사람 도서 수정·삭제 | 403 | ✅ |
+| | 빈 제목·51자 제목, 빈 내용·1001자 내용으로 수정 (PATCH) | 400 | ✅ |
+| | 등록 요청에 다른 사람 도서의 `id`를 넣음 | 201 (새 도서로 생성, 기존 도서 유지) | ✅ |
 | | 리뷰가 달린 도서 삭제 | 204 (리뷰 함께 삭제) | ✅ |
 | | 정렬 값이 잘못된 경우 (`?sort=zzz`) | 200 (기본 최신순) | ✅ |
 | 리뷰 | 로그인 없이 작성·삭제 | 401 | ✅ |
@@ -299,6 +334,7 @@ public void deleteUser(Long id, String password) {
 | | 없는 도서에 작성, 없는 도서의 리뷰 목록 | 404 | ✅ |
 | | 없는 리뷰 삭제 | 404 | ✅ |
 | | 다른 사람 리뷰 삭제 | 403 | ✅ |
+| | 작성 요청에 다른 사람 리뷰의 `id`를 넣음 | 201 (새 리뷰로 생성, 기존 리뷰 유지) | ✅ |
 | 탈퇴 | 비밀번호 틀림 | 401 (데이터 유지) | ✅ |
 | | 로그인 없이 탈퇴 | 401 | ✅ |
 | | 책·리뷰가 있는 회원 탈퇴 | 204 (책·리뷰 함께 삭제) | ✅ |
@@ -309,9 +345,8 @@ public void deleteUser(Long id, String password) {
 
 | 문제 | 원인 | 해결 |
 |---|---|---|
-| 비로그인 요청이 401이 아니라 500으로 응답 | 새로 만든 예외가 `GlobalExceptionHandler`에 등록되지 않음 | 401/403 핸들러 추가 |
+| 등록 요청에 `id`를 넣으면 남의 도서·리뷰를 덮어씀 (작성자까지 바뀜) | `save()`는 id가 있는 엔티티를 새로 만들지 않고 기존 행을 수정(merge)함 | `id`를 `@JsonProperty(access = READ_ONLY)`로 요청에서 받지 않음 |
 | `?userId=2`로 다른 사람 이름으로 글 작성 가능 | 작성자 id를 요청 파라미터로 받음 | 작성자는 세션에서만 꺼내도록 변경 |
-| 표지 저장 시 제목·내용이 사라짐 | PATCH로 받은 객체를 그대로 저장 | null이 아닌 값만 반영하는 부분 수정 |
-| 리뷰가 달린 도서 삭제 시 500 | 리뷰가 FK로 도서를 가리키는 상태에서 도서만 삭제 | 같은 트랜잭션에서 리뷰를 먼저 삭제 |
-| 책·리뷰가 있는 회원 탈퇴 시 500 | 회원을 가리키는 책·리뷰가 남아 FK 위반 | 리뷰 → 책 → 회원 순서로 삭제 |
-| 브랜치 병합 후 서버가 실행되지 않음 | 충돌 해결 중 정렬 코드 일부가 이전 버전으로 돌아감 | 누락된 `sort` 파라미터 복구, 병합 후 실행 확인 |
+| 리뷰가 달린 도서 삭제, 책·리뷰가 있는 회원 탈퇴 시 500 | 삭제할 행을 다른 테이블이 FK로 가리키고 있음 | 같은 트랜잭션에서 가리키는 쪽부터 삭제 (리뷰 → 책 → 회원) |
+| AI 표지를 저장하면 제목·내용이 사라짐 | PATCH로 받은 객체를 그대로 저장 | null이 아닌 값만 반영하는 부분 수정 |
+| 빈 제목·내용으로 PATCH 하면 500 | PATCH는 `@Valid`를 거치지 않아 저장 시점의 엔티티 검증 예외가 처리되지 않음 | 서비스에서 값 검사 후 400, `ResponseStatusException` 핸들러로 `{ message }` 응답 |
