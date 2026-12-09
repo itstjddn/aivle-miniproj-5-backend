@@ -659,21 +659,6 @@ private String coverImageUrl;   // Data URL(base64) 저장, NULL 허용
 | | `updateUser` | `@Transactional` | 변경 감지로 수정 반영 |
 | | `deleteUser` | `@Transactional` | **별점 → 리뷰 → 내 책 → 회원** 순서로 삭제 후, 별점이 빠진 다른 사람 책의 평균 재계산 |
 
-```java
-@Transactional
-public void deleteUser(Long id, String password) {
-    // ... 비밀번호 확인 (틀리면 401, 아무것도 지우지 않음)
-    List<Book> ratedBooks = ...;                 // 0. 이 회원이 별점을 준 다른 사람 책 (삭제 전에 미리 찾아둠)
-    ratingRepository.deleteByUser_Id(id);        // 1-1. 이 회원이 남긴 별점
-    ratingRepository.deleteByBook_User_Id(id);   // 1-2. 이 회원 책에 달린 다른 사람 별점
-    reviewRepository.deleteByUser_Id(id);        // 2-1. 이 회원이 쓴 리뷰
-    reviewRepository.deleteByBook_User_Id(id);   // 2-2. 이 회원 책에 달린 다른 사람 리뷰
-    bookRepository.deleteByUser_Id(id);          // 3. 이 회원의 책
-    userRepository.delete(user);                 // 4. 회원
-    ratedBooks.forEach(ratingService::updateBookRating);   // 5. 별점이 빠진 책들의 평균·인원 재계산
-}
-```
-
 ## 9. 예외 상황 테스트 결과
 
 서버를 실행해 각 상황을 요청으로 확인했습니다.
