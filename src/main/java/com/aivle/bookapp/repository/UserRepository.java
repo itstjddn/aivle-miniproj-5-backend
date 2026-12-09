@@ -12,4 +12,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     // 회원가입: 아이디 중복 확인
     boolean existsByUsername(String username);
+
+    // 회원가입: 닉네임 중복 확인
+    boolean existsByNickname(String nickname);
+
+    // 회원수정용 (본인 제외) 닉네임 중복 확인
+    boolean existsByNicknameAndIdNot(String nickname, Long id);
 }
