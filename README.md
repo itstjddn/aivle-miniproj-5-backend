@@ -15,7 +15,7 @@ AI 표지 생성을 지원하는 도서관리시스템의 백엔드 서버입니
 |---|---|----------------------------------------------------------------------------------------------------------|
 | 장표권 | 조장, PM | CORS 설정(`WebConfig`), 전역 예외 처리(`GlobalExceptionHandler`), 회원 정보 수정·탈퇴, 브랜치 통합       |
 | 김성우 | 타임키퍼, PPT | 프로젝트 생성, `BookService`, `BookController`, 트랜잭션, 리뷰 기능(백엔드·프론트)                       |
-| 전소연 | 서기, 검토 | `Book` 엔티티, `BookRepository`, 로그인 기능(`User`, `UserService`, `AuthController`, BCrypt), 목록 정렬 |
+| 전소연 | 서기, 검토 | `Book` 엔티티, `BookRepository`, 로그인 기능, 별점 남기기, 목록 정렬 기능(백엔드, 프론트엔드) |
 | 김채민 | 발표 | Frontend 연동(8080, DELETE 204), OpenAI 표지 생성 → PATCH 연동                                           |
 
 ---
