@@ -171,7 +171,7 @@ erDiagram
 
 ## 6. 주요 구현 내용
 
-### 미션 2 — 환경설정 + 모든 계층 골격
+### 환경설정 + 모든 계층 골격
 
 **프로젝트 구조** — 계층별로 패키지를 나눔
 
@@ -540,7 +540,7 @@ public ResponseEntity<?> handleValidationException(MethodArgumentNotValidExcepti
 | 빈 제목·내용으로 등록 | `POST /books` → 400 + 필드별 메시지 | 등록 폼에서 먼저 막고, 서버 400이면 실패 알림 |
 | 빈 제목으로 수정 | `PATCH /books/{id}` → 400 + `message` | 수정 실패 알림 |
 
-- 전체 테스트 결과는 [9. 예외 상황 테스트 결과](#9-예외-상황-테스트-결과)에 정리했습니다.
+- 전체 테스트 결과는 [9. 예외 상황 테스트 결과](#9-예외-상황-테스트-결과)에 정리
 
 ### 미션 7 — AI 표지 생성 흐름
 
@@ -579,39 +579,16 @@ private String coverImageUrl;   // Data URL(base64) 저장, NULL 허용
 - 작성자는 요청 값이 아니라 **세션**에서 꺼내고, 수정·삭제 전에 본인인지 확인
 - `Book`, `Review`의 `id`는 `@JsonProperty(access = READ_ONLY)`로 응답에만 나가고 요청으로는 받지 않음 (등록 요청에 `id`를 넣어 남의 글을 덮어쓰는 것 방지)
 
-```java
-Long userId = (Long) session.getAttribute("userId");
-if (userId == null) throw new UnauthorizedException();          // 401
-
-if (!userId.equals(saved.getUser().getId())) throw new ForbiddenException();  // 403
-```
-
 **리뷰**
 - 도서 상세 화면 아래에서 리뷰 작성·조회·삭제 (로그인 시 작성, 본인 리뷰만 삭제)
 - 작성자와 대상 도서는 요청 본문이 아니라 **세션과 URL**에서 정함
 - 없는 도서의 리뷰 목록은 빈 배열이 아니라 404 (`existsById`로 먼저 확인)
 
 **별점**
-- 로그인한 회원이 도서마다 **1인 1회, 0.5 ~ 5점(0.5점 단위)**으로 별점을 남기고, 다시 남기면 점수가 바뀌며, 취소할 수 있음
-- 별점은 리뷰와 별개인 `ratings` 테이블에 저장하고, `(user_id, book_id)` UNIQUE 제약으로 중복 저장을 DB에서도 막음
-- 남기기·수정을 하나의 `PUT`으로 처리: 내 별점이 있으면 꺼내서 점수만 바꾸고, 없으면 새로 만듦
-- 점수 검사: `null`이거나 0.5 미만·5 초과이거나 0.5 단위가 아니면(`score * 2`가 정수가 아니면) `InvalidRatingException` → 400
-- 별점을 남기거나 취소할 때마다 평균(소수 첫째 자리 반올림)과 참여 인원을 다시 계산해 `Book`에 저장 → 목록 조회 때마다 계산하지 않고, 별점순 정렬도 `Book` 컬럼으로 바로 가능
-- 평균·인원은 `@JsonProperty(access = READ_ONLY)`로 응답에만 나가고 요청으로는 바꿀 수 없음, 새 도서는 0.0점·0명으로 시작
-- 도서를 삭제하면 그 도서의 별점도 함께 삭제 (리뷰와 같은 방식)
-
-```java
-Rating rating = ratingRepository.findByUser_IdAndBook_Id(userId, bookId)
-        .orElseGet(() -> { /* 처음이면 새 Rating(user, book) */ });
-rating.setScore(score);
-ratingRepository.save(rating);
-
-Double average = ratingRepository.findAverageByBook_Id(bookId);   // 별점이 없으면 null
-book.setRatingAverage(average == null ? 0.0 : Math.round(average * 10) / 10.0);
-        book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
-```
-
-- 프론트: 상세 화면 `RatingBox`에서 평균(0.1 단위 표시)과 참여 인원을 보여주고, 로그인하면 내 별점(0.5 단위)을 누르거나 취소, 비로그인이면 "로그인하고 별점 남기기" 버튼 / 목록 카드에 평균 별점 표시
+- 로그인한 회원이 도서마다 1인 1회, 0.5 ~ 5점(0.5점 단위)으로 별점을 남기고, 수정·취소 가능
+- ratings 테이블의 (user_id, book_id) UNIQUE 제약으로 중복 저장 방지, 남기기·수정은 PUT 하나로 처리
+- 범위·단위가 맞지 않는 점수는 InvalidRatingException → 400
+- 별점이 바뀔 때마다 평균(소수 첫째 자리)·인원을 다시 계산해 Book에 저장 → 목록 표시와 별점순 정렬에 사용
 
 **목록 정렬**
 - `GET /books?sort=` 값에 따라 `Sort` 객체로 정렬 (기본 최신순, 같은 시간이면 id로 2차 정렬)
@@ -656,19 +633,6 @@ book.setRatingAverage(average == null ? 0.0 : Math.round(average * 10) / 10.0);
 | `ForbiddenException` | 403 | `{ "message": "..." }` |
 | `ResponseStatusException` (Spring 제공) | 예외에 담긴 코드 (400) | `{ "message": "..." }` |
 
-```java
-@RestControllerAdvice
-public class GlobalExceptionHandler {
-    @ExceptionHandler(ForbiddenException.class)
-    public ResponseEntity<?> handleForbidden(ForbiddenException ex) {
-        Map<String, String> body = new HashMap<>();
-        body.put("message", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);   // 403
-    }
-    // ... 예외 종류별 핸들러
-}
-```
-
 - `ResponseStatusException`은 회원가입 비밀번호 길이, 회원 정보 수정, 도서 PATCH 검증 실패에서 사용합니다. 핸들러에서 `ex.getReason()`으로 문구만 꺼내 다른 예외와 같은 형식으로 응답합니다.
 - 프론트는 응답의 `message`(또는 필드 메시지)를 그대로 화면에 띄웁니다.
 
@@ -694,25 +658,6 @@ public class GlobalExceptionHandler {
 | | `signup` | `@Transactional` | 중복 확인 + 저장 |
 | | `updateUser` | `@Transactional` | 변경 감지로 수정 반영 |
 | | `deleteUser` | `@Transactional` | **별점 → 리뷰 → 내 책 → 회원** 순서로 삭제 후, 별점이 빠진 다른 사람 책의 평균 재계산 |
-
-```java
-@Transactional
-public void deleteUser(Long id, String password) {
-    // ... 비밀번호 확인 (틀리면 401, 아무것도 지우지 않음)
-    List<Book> ratedBooks = ...;                 // 0. 이 회원이 별점을 준 다른 사람 책 (삭제 전에 미리 찾아둠)
-    ratingRepository.deleteByUser_Id(id);        // 1-1. 이 회원이 남긴 별점
-    ratingRepository.deleteByBook_User_Id(id);   // 1-2. 이 회원 책에 달린 다른 사람 별점
-    reviewRepository.deleteByUser_Id(id);        // 2-1. 이 회원이 쓴 리뷰
-    reviewRepository.deleteByBook_User_Id(id);   // 2-2. 이 회원 책에 달린 다른 사람 리뷰
-    bookRepository.deleteByUser_Id(id);          // 3. 이 회원의 책
-    userRepository.delete(user);                 // 4. 회원
-    ratedBooks.forEach(ratingService::updateBookRating);   // 5. 별점이 빠진 책들의 평균·인원 재계산
-}
-```
-
-- 외래키(FK) 때문에 **가리키는 쪽(별점·리뷰)부터 삭제**해야 하고, 여러 삭제를 한 트랜잭션으로 묶어 일부만 지워지는 상황을 막습니다.
-
----
 
 ## 9. 예외 상황 테스트 결과
 
