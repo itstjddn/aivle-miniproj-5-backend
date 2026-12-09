@@ -1,6 +1,7 @@
 package com.aivle.bookapp.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -29,6 +30,7 @@ public class Review {
     // PK: DB가 자동으로 1, 2, 3... 번호를 붙임
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)       // 남의 책 리뷰 덮어쓰기 방지
     private Long id;
 
     // 리뷰 내용: 공백 금지, 200자 이하

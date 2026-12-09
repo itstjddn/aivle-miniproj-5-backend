@@ -11,8 +11,10 @@ import com.aivle.bookapp.repository.ReviewRepository;
 import com.aivle.bookapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -76,10 +78,16 @@ public class BookService {
         }
 
         if(book.getTitle() != null) {
+            if(book.getTitle().isBlank() || book.getTitle().length() > 50) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제목은 1-50자로 입력해주세요.");
+            }
             saved.setTitle(book.getTitle());
         }
 
         if(book.getContent() != null) {
+            if(book.getContent().isBlank() || book.getContent().length() > 1000) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용은 1-1000자로 입력해주세요.");
+            }
             saved.setContent(book.getContent());
         }
 
