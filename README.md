@@ -171,6 +171,150 @@ erDiagram
 
 ## 6. 주요 구현 내용
 
+### 미션 2 — 환경설정 + 모든 계층 골격
+
+**프로젝트 구조** — 계층별로 패키지를 나눔
+
+```
+src/main/java/com/aivle/bookapp
+├── BookappApplication.java     # 실행 시작점
+├── config/                     # 설정
+│   ├── WebConfig.java          #   CORS (5173 → 8080 요청 허용)
+│   └── PasswordConfig.java     #   BCrypt PasswordEncoder 등록
+├── domain/                     # Entity (DB 테이블과 1:1)
+│   ├── Book.java · User.java · Review.java · Rating.java
+├── repository/                 # DB 접근 (JpaRepository 상속)
+│   ├── BookRepository.java · UserRepository.java · ReviewRepository.java · RatingRepository.java
+├── service/                    # 비즈니스 로직, @Transactional
+│   ├── BookService.java · UserService.java · ReviewService.java · RatingService.java
+├── controller/                 # API 엔드포인트 (요청·응답)
+│   ├── BookController.java · AuthController.java · ReviewController.java · RatingController.java
+└── exception/                  # 사용자 정의 예외 + GlobalExceptionHandler
+src/main/resources
+└── application.yaml            # 포트, H2, JPA 설정
+```
+
+```
+요청 → Controller → Service → Repository → DB(H2)
+         (URL·상태코드)  (검증·권한·트랜잭션)  (save·find·delete)
+```
+
+- 각 계층은 바로 아래 계층만 호출하고, 의존성은 `@RequiredArgsConstructor` **생성자 주입**으로 받음
+
+**[Domain] Book Entity 골격** — 테이블 구조만 먼저 정의 (검증·작성자 연결은 이후 미션에서 추가)
+
+```java
+@Entity
+@Table(name = "books")
+@Getter @Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class Book {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)   // id 자동 증가
+    private Long id;
+
+    @Column(nullable = false, length = 50)
+    private String title;
+
+    @Column(nullable = false, length = 1000)
+    private String content;
+
+    @Column(columnDefinition = "TEXT")                    // AI 표지(Data URL) 저장용
+    private String coverImageUrl;
+
+    @Column(nullable = false, updatable = false)
+    private LocalDate createdAt;      // 이후 정렬 기능에서 LocalDateTime으로 변경
+
+    private LocalDate updatedAt;
+}
+```
+
+**[Repository] BookRepository 생성**
+
+```java
+public interface BookRepository extends JpaRepository<Book, Long> {
+    // JpaRepository<엔티티, PK 타입>만 상속하면 save, findById, findAll, deleteById 등 자동 제공
+}
+```
+
+**[Service] BookService 골격**
+
+```java
+@Service
+@RequiredArgsConstructor
+public class BookService {
+    private final BookRepository bookRepository;   // 생성자 주입
+
+    public List<Book> findAll() { ... }            // 목록 조회
+    public Book findById(Long id) { ... }          // 상세 조회
+    public Book create(Book book) { ... }          // 등록
+    public Book update(Long id, Book book) { ... } // 부분 수정
+    public void delete(Long id) { ... }            // 삭제
+}
+```
+
+**[Controller] BookController 골격**
+
+```java
+@RestController
+@RequiredArgsConstructor
+public class BookController {
+    private final BookService bookService;
+
+    @GetMapping("/books")          public List<Book> findAll() { ... }
+    @GetMapping("/books/{id}")     public Book findById(@PathVariable Long id) { ... }
+    @PostMapping("/books")         public ResponseEntity<Book> create(@RequestBody Book book) { ... }
+    @PatchMapping("/books/{id}")   public Book update(@PathVariable Long id, @RequestBody Book book) { ... }
+    @DeleteMapping("/books/{id}")  public ResponseEntity<Void> delete(@PathVariable Long id) { ... }
+}
+```
+
+- 골격에서는 API 주소와 메서드 모양만 정하고, 실제 동작은 미션 3·4에서 구현
+
+**[통합] WebConfig (CORS)** — 프론트(5173)에서 백엔드(8080)로 요청할 수 있게 허용
+
+```java
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/**")
+                .allowedOrigins("http://localhost:5173", "http://localhost:5174")
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .allowCredentials(true)   // 세션 쿠키(JSESSIONID) 주고받기 허용
+                .maxAge(3600);            // 사전 요청(OPTIONS) 결과 1시간 캐싱
+    }
+}
+```
+
+**[통합] application.yaml** — 기본 `application.properties`를 yaml로 변경
+
+```yaml
+server:
+  port: 8080
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:bookdb      # 메모리 DB (재시작하면 초기화)
+    username: sa
+    password: 1234
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    hibernate:
+      ddl-auto: create           # 실행할 때마다 Entity 기준으로 테이블 생성
+    show-sql: true               # 실행되는 SQL을 로그에 출력
+```
+
+**Git 저장소 생성 및 초기 커밋**
+
+- GitHub 저장소 생성 후 Initializr 프로젝트를 첫 커밋 (`Initial commit: Spring Boot project from Initializr`)
+- 이후 기능마다 `feature/...`, `fix/...`, `docs/...` 브랜치를 만들어 PR로 `main`에 합침
+
 ### 미션 3 — Repository + Service + GET 2종
 
 **Repository** — `JpaRepository`를 상속만 해도 기본 CRUD 메서드가 생깁니다.
@@ -255,8 +399,8 @@ private String content;
 // PATCH 부분 수정: 수정과 AI 표지 저장이 같은 PATCH를 쓰므로 들어온 값만 반영
 Book saved = findById(id);
 if (book.getTitle() != null)         saved.setTitle(book.getTitle());
-        if (book.getContent() != null)       saved.setContent(book.getContent());
-        if (book.getCoverImageUrl() != null) saved.setCoverImageUrl(book.getCoverImageUrl());
+if (book.getContent() != null)       saved.setContent(book.getContent());
+if (book.getCoverImageUrl() != null) saved.setCoverImageUrl(book.getCoverImageUrl());
 ```
 
 - PATCH는 `@Valid`를 쓰지 않으므로, 값이 들어온 경우 서비스에서 직접 검사 (빈 값·제목 50자·내용 1000자 초과 → 400)
@@ -461,7 +605,7 @@ ratingRepository.save(rating);
 
 Double average = ratingRepository.findAverageByBook_Id(bookId);   // 별점이 없으면 null
 book.setRatingAverage(average == null ? 0.0 : Math.round(average * 10) / 10.0);
-        book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
+book.setRatingCount((int) ratingRepository.countByBook_Id(bookId));
 ```
 
 - 프론트: 상세 화면 `RatingBox`에서 평균(0.1 단위 표시)과 참여 인원을 보여주고, 로그인하면 내 별점(0.5 단위)을 누르거나 취소, 비로그인이면 "로그인하고 별점 남기기" 버튼 / 목록 카드에 평균 별점 표시
@@ -591,7 +735,6 @@ public void deleteUser(Long id, String password) {
 | | 다른 사람 리뷰 삭제 | 403 | ✅ |
 | 별점 | 로그인 후 별점 남기기 | 200 (도서의 평균·인원 반영) | ✅ |
 | 탈퇴 | 비밀번호 틀림 | 401 (데이터 유지) | ✅ |
-| | 로그인 없이 탈퇴 | 401 | ✅ |
 | | 책·리뷰가 있는 회원 탈퇴 | 204 (책·리뷰 함께 삭제) | ✅ |
 | | 다른 사람 책에 별점을 남긴 회원 탈퇴 | 204 (별점 삭제, 그 책의 평균·인원 재계산) | ✅ |
 
