@@ -30,23 +30,35 @@ public class UserService {
     private final RatingService ratingService;
 
     // 회원가입
+    // 회원가입
     @Transactional
     public User signup(String username, String password, String nickname) {
         // 비번 해싱 전 길이 검사 -> 안 맞으면 400
-        if ((password==null) || password.length() < 8 || password.length() > 20) {
+        if ((password == null) || password.length() < 8 || password.length() > 20) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8-20자로 입력해주세요.");
         }
+
+        // 닉네임 유효성 검사 -> 안 맞으면 400
+        if (nickname == null || nickname.isBlank() || nickname.trim().length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "닉네임은 1-20자로 입력해주세요.");
+        }
+        String trimmedNickname = nickname.trim();
 
         // 아이디 중복 확인 -> 409
         if (userRepository.existsByUsername(username)) {
             throw new DuplicateUsernameException(username);
         }
 
+        // 닉네임 중복 확인 -> 409
+        if (userRepository.existsByNickname(trimmedNickname)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.");
+        }
+
         // 비밀번호 해싱하고 저장
         User user = new User();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(password));
-        user.setNickname(nickname);
+        user.setNickname(trimmedNickname);
         return userRepository.save(user);
     }
 
@@ -79,8 +91,14 @@ public class UserService {
                 .orElseThrow(UnauthorizedException::new);
 
         // 닉네임 검사 -> 안 맞으면 400
-        if (nickname == null || nickname.isBlank() || nickname.length() > 20) {
+        if (nickname == null || nickname.isBlank() || nickname.trim().length() > 20) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "닉네임은 1-20자로 입력해주세요.");
+        }
+        String trimmedNickname = nickname.trim();
+
+        // 다른 회원이 사용 중인 닉네임인지 확인 -> 409
+        if (userRepository.existsByNicknameAndIdNot(trimmedNickname, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.");
         }
 
         // 새 비밀번호를 입력한 경우에만 길이 검사(8-20자) 후 해싱
@@ -92,7 +110,7 @@ public class UserService {
             encodedPassword = passwordEncoder.encode(newPassword);
         }
 
-        user.updateProfile(nickname, encodedPassword);
+        user.updateProfile(trimmedNickname, encodedPassword);
         return user;
     }
 
